@@ -630,7 +630,33 @@
         []
       );
     }
-
+    if (
+      /\b(ngus|nge|Nigus|nnn|art director)\b/i.test(low)
+    ) {
+      return finish(
+        'Oww Nigus, He is the art director of Red Communications.',
+        [],
+        []
+      );
+    }
+    if (
+      /\b(nati|tina|na|nnn|senoir designer)\b/i.test(low)
+    ) {
+      return finish(
+        'Oww Nati, He is the art director of Red Communications.',
+        [],
+        []
+      );
+    }
+    if (
+      /\b(Address|አድራሻ|location|where I get red |donde esta)\b/i.test(low)
+    ) {
+      return finish(
+        ' Alemnesh plaza 9th flr. 901, Addis Ababa, Ethiopia',
+        [],
+        []
+      );
+    }
     if (opts.full) {
       const d = docById(opts.full);
       if (d) return fromDoc(d, q, [], new Set(), true);
