@@ -3,7 +3,12 @@
    Edit this file to teach the assistant new facts; keep statements factual. */
 window.RED_KB = {
   contact: { email: 'info@red.et', phones: ['+251 910 410 463', '+251 911 633 729'] },
-  pages: { home: 'Home', about: 'About us', services: 'What we do', work: 'Our work', contact: 'Contact' },
+  pages: { home: 'Home', about: 'About us', services: 'What we do', work: 'Our work', contact: 'Contact' },developer: {
+  name: 'Dagnachew',
+  aliases: ['dagnachew'],
+  response: 'Dagnachew is the developer of this landing page.'
+},
+  
 
 
   clientList: [
