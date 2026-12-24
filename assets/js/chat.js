@@ -634,7 +634,7 @@
       /\b(ngus|nge|Nigus|nnn|art director)\b/i.test(low)
     ) {
       return finish(
-        'Oww Nigus, He is the art director of Red Communications.',
+        'Oww Nigus አቀዋለሁ, He is the art director of Red Communications.',
         [],
         []
       );
@@ -643,7 +643,7 @@
       /\b(nati|tina|na|nnn|senoir designer)\b/i.test(low)
     ) {
       return finish(
-        'Oww Nati, He is the art director of Red Communications.',
+        'Oww Nati አወኩት, He is the art director of Red Communications.',
         [],
         []
       );
