@@ -1,8 +1,5 @@
-/* Logo animation with the background removed.
-   The source video is white behind the artwork. Each frame is copied to a canvas and the white that
-   touches the edge is made transparent (flood fill), so the logo floats on any page colour while
-   enclosed whites (eyes, rings) stay solid. Red edges are re-keyed so they stay smooth.
-   One shared video feeds every page; only the stage that is on screen is drawn. */
+/* Logo animation with a real alpha channel. The video holds colour in the top half and alpha in the
+   bottom half, because this plays in every browser, iPhone Safari included. */
 (() => {
   const vid = document.getElementById('vid-logo');
   const stages = [...document.querySelectorAll('.lk')];
@@ -10,16 +7,40 @@
   const conn = navigator.connection || {};
   const lite = !!(conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || lite;   /* data-saver: show the finished logo, no autoplay */
-  let S = (innerWidth < 700 || (navigator.deviceMemory && navigator.deviceMemory <= 2)) ? 360 : 540;
-  const buf = document.createElement('canvas'); buf.width = buf.height = S;
-  const bctx = buf.getContext('2d', { willReadFrequently: true }); bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high';
-  const YR = 255 - 103.4;   /* brightness range between the page white and the logo red */
-  let N = S * S, seen = new Uint8Array(N), stack = new Int32Array(N);
+  const S = (innerWidth < 700 || (navigator.deviceMemory && navigator.deviceMemory <= 2)) ? 480 : 640;
   stages.forEach(st => { const c = st.querySelector('canvas'); c.width = c.height = S; st._ctx = c.getContext('2d'); });
+  /* one small WebGL canvas joins the colour (top half) with the alpha (bottom half) */
+  const buf = document.createElement('canvas'); buf.width = buf.height = S;
+  const gl = buf.getContext('webgl');
+  if (gl) {
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D t;varying vec2 v;void main(){vec3 c=texture2D(t,vec2(v.x,v.y*.5)).rgb;float a=clamp((texture2D(t,vec2(v.x,.5+v.y*.5)).r-.02)/.96,0.,1.);gl_FragColor=vec4(c*a,a);}'));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+  }
+  function key() {
+    if (!active || document.hidden || vid.readyState < 2) return;
+    const ctx = active._ctx;
+    ctx.clearRect(0, 0, S, S);
+    try {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, vid);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      ctx.drawImage(buf, 0, 0);
+    } catch (err) {
+      /* no WebGL: show the colour half only */
+      ctx.drawImage(vid, 0, 0, vid.videoWidth, vid.videoHeight / 2, 0, 0, S, S);
+    }
+  }
   vid.muted = true; vid.loop = false;
-  let keyFailed = false;
   let active = null, running = false, loopT = 0, waiting = false, srcP = null;
-  /* the 1 MB video is fetched only when a logo is about to be seen (opened from a folder, it is read from logo-data.js instead) */
+  /* the video is fetched only when a logo is about to be seen (opened from a folder, it is read from logo-data.js instead) */
   function ensureSource() {
     if (srcP) return srcP;
     srcP = new Promise(res => {
@@ -33,56 +54,6 @@
     });
     return srcP;
   }
-  /* quality follows the device: if a frame takes too long, draw a smaller picture */
-  let frames = 0, spent = 0;
-  function shrink() {
-    S = 320; buf.width = buf.height = S; N = S * S; seen = new Uint8Array(N); stack = new Int32Array(N);
-    stages.forEach(st => { const c = st.querySelector('canvas'); c.width = c.height = S; st._ctx = c.getContext('2d'); });
-    bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high';
-  }
-
-  const light = (d, p) => { const r = d[p], g = d[p + 1], b = d[p + 2]; return (r >= 228 && g >= 100 && b >= 100) || (r >= 215 && g >= 215 && b >= 215); };
-  function key() {
-    if (!active || document.hidden) return;
-    const t0 = performance.now();
-    bctx.drawImage(vid, 0, 0, S, S);
-    let im; try { im = bctx.getImageData(0, 0, S, S); } catch (err) {
-      /* pixels are not readable (browser security): show the frames as they are, blended onto the page */
-      if (!keyFailed) { keyFailed = true; document.documentElement.classList.add('lk-nokey'); }
-      active._ctx.drawImage(vid, 0, 0, S, S); return;
-    }
-    const d = im.data;
-    /* from 7.7 s the frames are plain red shapes on white: key every white pixel (centre of the logo and the ring hole
-       become see-through). Before that, only white touching the edge goes, so eyes and rings in the artwork stay solid. */
-    const whole = vid.currentTime >= 7.7;
-    seen.fill(0);
-    if (whole) { for (let i = 0; i < N; i++) if (light(d, i * 4)) seen[i] = 1; }
-    else {
-      let sp = 0;
-      const push = (x, y) => { const i = y * S + x; if (!seen[i] && light(d, i * 4)) { seen[i] = 1; stack[sp++] = i; } };
-      for (let x = 0; x < S; x++) { push(x, 0); push(x, S - 1); }
-      for (let y = 0; y < S; y++) { push(0, y); push(S - 1, y); }
-      while (sp) {
-        const i = stack[--sp], x = i % S, y = (i / S) | 0;
-        if (x > 0) push(x - 1, y); if (x < S - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < S - 1) push(x, y + 1);
-      }
-    }
-    for (let i = 0; i < N; i++) {
-      const p = i * 4, r = d[p], g = d[p + 1], b = d[p + 2];
-      if (seen[i]) {
-        if (r - g > 5) { let a = (255 - (.299 * r + .587 * g + .114 * b)) / YR; a = a < .03 ? 0 : a > .96 ? 1 : a; d[p] = 238; d[p + 1] = 48; d[p + 2] = 36; d[p + 3] = a * 255; }
-        else { const m = Math.min(r, g, b); d[p + 3] = whole ? (m >= 215 ? 0 : m <= 190 ? 255 : (215 - m) / 25 * 255) : (m >= 215 ? 0 : m <= 185 ? 255 : (215 - m) / 30 * 255); }
-      } else if (r >= 200 && r - g > 14 && g < 235) {
-        /* anti-aliased rim of a red shape that touches the keyed area: smooth it too */
-        const x = i % S, y = (i / S) | 0;
-        if ((x > 0 && seen[i - 1]) || (x < S - 1 && seen[i + 1]) || (y > 0 && seen[i - S]) || (y < S - 1 && seen[i + S])) {
-          const a = (255 - (.299 * r + .587 * g + .114 * b)) / YR; if (a < .96) { d[p] = 238; d[p + 1] = 48; d[p + 2] = 36; d[p + 3] = (a < 0 ? 0 : a) * 255; }
-        }
-      }
-    }
-    active._ctx.putImageData(im, 0, 0);
-    if (S > 320 && frames < 24) { spent += performance.now() - t0; if (++frames === 24 && spent / 24 > 18) shrink(); }
-  }
   const schedule = () => { if (vid.requestVideoFrameCallback) vid.requestVideoFrameCallback(loop); else requestAnimationFrame(loop); };
   function loop() { if (!active || vid.paused || vid.ended) { running = false; return; } key(); schedule(); }
   function play() {
@@ -93,7 +64,7 @@
     if (!running) { running = true; schedule(); }
   }
   function showFinal() {
-    const go = () => { vid.currentTime = Math.max(0, (vid.duration || 11) - 0.15); };
+    const go = () => { vid.currentTime = Math.max(0, (vid.duration || 8) - 0.15); };
     vid.addEventListener('seeked', function once() { vid.removeEventListener('seeked', once); key(); if (active) active.classList.add('is-done'); });
     if (vid.readyState >= 1) go(); else vid.addEventListener('loadedmetadata', go, { once: true });
   }

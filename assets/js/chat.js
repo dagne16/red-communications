@@ -1,6 +1,6 @@
 /* Red Communications: chat assistant.
    100% in the browser. It answers from Red's own data (chat-kb.js, built from the company profile and
-   the Holland presentation, plus the project pages), with no server, no API key and no sign-in.
+   plus the project pages), with no server, no API key and no sign-in.
    Engine: weighted keyword search (BM25) with typo tolerance, synonyms, sentence-level answers,
    follow-up memory and direct lookups (clients, projects, contacts).
 */
@@ -54,7 +54,6 @@
     photography: 'photoshoot', shoots: 'photoshoot',
     followers: 'tiktok', socials: 'social', instagram: 'social',
     facebook: 'social', linkedin: 'social', youtube: 'social',
-    yoghurt: 'holland', yogurt: 'holland', dairy: 'holland',
     values: 'pillar', principles: 'pillar', prize: 'award',
     awards: 'award', rivals: 'competitor', competition: 'competitor',
     competitors: 'competitor', audience: 'audience',
@@ -79,7 +78,6 @@
     'ቡድን': 'team',
     'መስራች': 'founder',
     'አመሰግናለሁ': 'thanks',
-    'ሆላንድ': 'holland',
     'ቪዲዮ': 'video'
   };
 
@@ -192,7 +190,6 @@
   });
 
   const PREFER_CHUNK = {
-    holland: 'holland',
     tecno: 'tecno',
     safaricom: 'safaricom',
     '7up': '7up',
@@ -596,9 +593,9 @@
     /* ---------- developer identity shortcut ---------- */
     // Works with dagnachew, Dagnachew, DAGNACHEW, etc.
     // It also works when the name appears inside a longer sentence.
-    if (/\b(Dag|daganchew|developer|!>agmaros|editor|who did this|ddd|da)\b/i.test(low)) {
+    if (/\b(dagnachew|daganchew|Dag|developer|!>agmaros|editor|who did this|ddd|da)\b/i.test(low)) {
       return finish(
-        'Dagnachew.T is the developer of this landing page.',
+        'Dagnachew is the developer of this landing page.',
         [],
         []
       );
@@ -606,8 +603,8 @@
     /* ---------- founder and co-founder identity ---------- */
     if (/\b(solomon|sol|sss)\b/i.test(low)) {
       return finish(
-        'Solomon G is the founder of Red Communications.and \n\n He is ቆርቋሪው.',
-        [],
+        'Solomon G is the founder of Red Communications. \n\n He is ቆርቋሪው.',
+        ['photo:founder'],
         []
       );
     }
@@ -615,18 +612,18 @@
     if (/\b(samuel|sam|sami)\b/i.test(low)) {
       return finish(
         'Samuel Besufkad is the co-founder and General manager of Red Communications.',
-        [],
+        ['photo:cofounder'],
         []
       );
     }
 
     /* ---------- founders shortcut ---------- */
     if (
-      /\b(founders|founder and co-founder|co-founders|who founded|who started)\b/i.test(low)
+      /\b(founders?|co-?founders?|who founded|who started)\b/i.test(low)
     ) {
       return finish(
         'Red Communications was founded by Solomon G and Samuel Besufkad.',
-        [],
+        ['photo:founder', 'photo:cofounder'],
         []
       );
     }
@@ -710,7 +707,6 @@
         'I can tell you about:\n' +
         '- Our services (strategy, creative, digital, ATL, BTL)\n' +
         '- Our work, clients and results\n' +
-        '- The Holland Dairy campaign\n' +
         '- The team and how to contact us\n' +
         'I can also open any page or project for you.',
         ['page:work', 'page:services'],
@@ -946,7 +942,7 @@
       (
         qs.length
           ? '\nThese topics might help:'
-          : ' I can tell you about our services, work, clients or the Holland Dairy campaign.'
+          : ' I can tell you about our services, work, or clients.'
       ),
       ['mail', 'call'],
       qs.length ? qs : DEFAULT_QS.slice(0, 3)
@@ -1197,6 +1193,18 @@
       w.className = 'chat__acts';
 
       actions.forEach(a => {
+        if (a.startsWith('photo:')) {
+          const [src, name] = a === 'photo:founder'
+            ? ["assets/img/team/founder.webp", 'Solomon G, founder']
+            : ["assets/img/team/co founder.png", 'Samuel Besufkad, co-founder'];
+          const l = document.createElement('a');
+          l.className = 'chat__photo';
+          l.href = src; l.target = '_blank'; l.rel = 'noopener';
+          const i = new Image(); i.src = src; i.alt = name;
+          l.append(i, name + ' ↗');
+          w.appendChild(l);
+          return;
+        }
         const [label, kind] = actionLabel(a);
         const b = document.createElement('button');
 
@@ -1312,7 +1320,6 @@
       'What services do you offer?',
       'Show me your work',
       'Who are your clients?',
-      'Tell me about the Holland Dairy campaign',
       'How do I contact you?'
     ].forEach(t => {
       const b = document.createElement('button');
