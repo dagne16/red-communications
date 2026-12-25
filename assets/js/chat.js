@@ -628,7 +628,7 @@
       );
     }
     if (
-      /\b(ngus|nge|Nigus|nnn|art director)\b/i.test(low)
+      /\b(ngus|nge|Nigus|nnn|art director|NIGUS)\b/i.test(low)
     ) {
       return finish(
         'Oww Nigus አቀዋለሁ, He is the art director of Red Communications.',
@@ -637,7 +637,7 @@
       );
     }
     if (
-      /\b(nati|tina|na|nnn|senoir designer)\b/i.test(low)
+      /\b(ttt|nati|tina|na|nnn|senoir designer)\b/i.test(low)
     ) {
       return finish(
         'Oww Nati አወኩት, He is the art director of Red Communications.',
